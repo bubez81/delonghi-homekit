@@ -5,9 +5,90 @@ import {
   type Machine,
   WATER_HARDNESS_OPTIONS,
   WATER_TEMPERATURE_OPTIONS,
+  IDLE_LABEL,
+  type Language,
+  beverageLabels,
   executeCommand,
+  label,
   machineInfo,
+  nozzleLabels,
+  settingLabels,
+  statusLabels,
 } from 'delonghi-core';
+
+/** Home Assistant entity names. */
+const NAMES: Record<Language, Record<string, string>> = {
+  en: {
+    connected: 'Connected',
+    power: 'Power',
+    dispensing: 'Dispensing',
+    water_tank: 'Water tank',
+    grounds_container: 'Grounds container',
+    beans: 'Coffee beans',
+    descale: 'Descaling needed',
+    filter: 'Water filter',
+    status: 'Status',
+    nozzle: 'Nozzle',
+    progress: 'Progress',
+    current_beverage: 'Current beverage',
+    total_coffee: 'Total coffee',
+    total_coffee_with_milk: 'Total coffee with milk',
+    total_water_l: 'Total water',
+    descaling_count: 'Descaling count',
+    milk_cleaning_count: 'Milk cleaning count',
+    filter_replacements: 'Filter replacements',
+    power_switch: 'Power',
+    power_on: 'Power on',
+    power_off: 'Standby',
+    cancel: 'Stop beverage',
+    refresh: 'Refresh',
+    beverage: 'Beverage',
+    profile: 'Profile',
+    auto_off: 'Auto off',
+    water_hardness: 'Water hardness',
+    water_temperature: 'Water temperature',
+    sounds: 'Sounds',
+    energy_save: 'Energy saving',
+    cup_light: 'Cup light',
+  },
+  it: {
+    connected: 'Connessa',
+    power: 'Accesa',
+    dispensing: 'In erogazione',
+    water_tank: 'Serbatoio acqua',
+    grounds_container: 'Contenitore fondi',
+    beans: 'Chicchi caffè',
+    descale: 'Decalcificazione necessaria',
+    filter: 'Filtro acqua',
+    status: 'Stato',
+    nozzle: 'Beccuccio',
+    progress: 'Avanzamento',
+    current_beverage: 'Bevanda in corso',
+    total_coffee: 'Caffè totali',
+    total_coffee_with_milk: 'Bevande al latte totali',
+    total_water_l: 'Acqua totale',
+    descaling_count: 'Decalcificazioni',
+    milk_cleaning_count: 'Pulizie latte',
+    filter_replacements: 'Sostituzioni filtro',
+    power_switch: 'Accensione',
+    power_on: 'Accendi',
+    power_off: 'Standby',
+    cancel: 'Ferma bevanda',
+    refresh: 'Aggiorna',
+    beverage: 'Bevanda',
+    profile: 'Profilo',
+    auto_off: 'Spegnimento automatico',
+    water_hardness: 'Durezza acqua',
+    water_temperature: 'Temperatura acqua',
+    sounds: 'Suoni',
+    energy_save: 'Risparmio energetico',
+    cup_light: 'Luce tazza',
+  },
+};
+
+/** Jinja expression mapping `expr` through `labels`, falling back to the raw value. */
+const mapTpl = (labels: Record<string, string>, expr: string) =>
+  `{% set m = ${JSON.stringify(labels)} %}{% set v = ${expr} %}{{ m[v] if v in m else v }}`;
 
 export interface MqttOptions {
   url: string;
@@ -20,6 +101,8 @@ export interface MqttOptions {
   /** Exit the process when the broker has been unreachable this long, so the
    * service manager (launchd/systemd) restarts the bridge from scratch. 0 = never. */
   watchdogSec?: number;
+  /** Language of the Home Assistant entity names and option labels. */
+  language?: Language;
 }
 
 /**
@@ -173,6 +256,8 @@ export class MqttBridge {
     const p = this.opts.haDiscoveryPrefix;
     const model = m.opts.model;
     const uid = (k: string) => `delonghi2mqtt_${id}_${k}`;
+    const lang: Language = this.opts.language === 'it' ? 'it' : 'en';
+    const N = NAMES[lang];
     const device = {
       identifiers: [`delonghi2mqtt_${id}`],
       name: m.opts.name,
@@ -185,8 +270,8 @@ export class MqttBridge {
       availability_mode: 'all',
     };
     const stateTopic = this.t(id, 'state');
-    const base = (key: string, name: string | null, extra: Record<string, unknown>) => ({
-      name,
+    const base = (key: string, _name: string | null, extra: Record<string, unknown>) => ({
+      name: N[key] ?? _name,
       unique_id: uid(key),
       object_id: `${id}_${key}`,
       device,
@@ -198,7 +283,7 @@ export class MqttBridge {
 
     // Connectivity is available even when the machine link is down.
     add('binary_sensor', 'connected', {
-      name: 'Connected',
+      name: N.connected,
       unique_id: uid('connected'),
       object_id: `${id}_connected`,
       device,
@@ -234,15 +319,19 @@ export class MqttBridge {
 
     const sensor = (key: string, name: string, tpl: string, extra: Record<string, unknown> = {}) =>
       add('sensor', key, base(key, name, { state_topic: stateTopic, value_template: tpl, ...extra }));
-    sensor('status', 'Status', '{{ value_json.status }}', {
+    const statuses = statusLabels(lang);
+    sensor('status', 'Status', mapTpl(statuses, 'value_json.status'), {
       json_attributes_topic: stateTopic,
       json_attributes_template:
         '{{ {"machine_state": value_json.machine_state, "alarms": value_json.alarms, "sensors": value_json.sensors} | tojson }}',
       icon: 'mdi:coffee-maker',
     });
-    sensor('nozzle', 'Nozzle', '{{ value_json.nozzle }}', { icon: 'mdi:coffee', entity_category: 'diagnostic' });
+    sensor('nozzle', 'Nozzle', mapTpl(nozzleLabels(lang), 'value_json.nozzle'), { icon: 'mdi:coffee', entity_category: 'diagnostic' });
     sensor('progress', 'Progress', '{{ value_json.progress }}', { unit_of_measurement: '%', icon: 'mdi:progress-clock' });
-    sensor('current_beverage', 'Current beverage', "{{ value_json.beverage or 'Idle' }}", { icon: 'mdi:coffee-to-go' });
+    const bevLabels = beverageLabels(lang);
+    const idle = IDLE_LABEL[lang];
+    const bevTpl = mapTpl({ ...bevLabels, __idle__: idle }, "value_json.beverage or '__idle__'");
+    sensor('current_beverage', 'Current beverage', bevTpl, { icon: 'mdi:coffee-to-go' });
 
     const stats: Array<[string, string, string, string?]> = [
       ['total_coffee', 'Total coffee', 'mdi:coffee'],
@@ -295,8 +384,12 @@ export class MqttBridge {
       base('beverage', 'Beverage', {
         command_topic: this.t(id, 'set', 'brew'),
         state_topic: stateTopic,
-        value_template: "{{ value_json.beverage or 'Idle' }}",
-        options: ['Idle', ...m.beverages],
+        value_template: bevTpl,
+        command_template: mapTpl(
+          { [idle]: 'idle', ...Object.fromEntries(m.beverages.map(b => [label(bevLabels, b), b])) },
+          'value',
+        ),
+        options: [idle, ...m.beverages.map(b => label(bevLabels, b))],
         icon: 'mdi:coffee',
       }),
     );
@@ -312,19 +405,23 @@ export class MqttBridge {
         entity_category: 'config',
       }),
     );
-    const cfgSelect = (key: string, name: string, options: string[], icon: string) =>
+    const cfgSelect = (key: string, name: string, options: string[], icon: string) => {
+      const labels = Object.fromEntries(options.map(o => [o, label(settingLabels(lang, key), o)]));
+      const back = Object.fromEntries(options.map(o => [labels[o], o]));
       add(
         'select',
         key,
         base(key, name, {
           command_topic: this.t(id, 'set', key),
+          command_template: mapTpl(back, 'value'),
           state_topic: stateTopic,
-          value_template: `{{ value_json.settings.${key} }}`,
-          options,
+          value_template: mapTpl(labels, `value_json.settings.${key}`),
+          options: options.map(o => labels[o]),
           icon,
           entity_category: 'config',
         }),
       );
+    };
     if (model?.autoOff ?? true) cfgSelect('auto_off', 'Auto off', Object.keys(AUTO_OFF_OPTIONS), 'mdi:timer-off');
     if (model?.waterHardness ?? true) cfgSelect('water_hardness', 'Water hardness', WATER_HARDNESS_OPTIONS, 'mdi:water');
     cfgSelect('water_temperature', 'Water temperature', WATER_TEMPERATURE_OPTIONS, 'mdi:thermometer');

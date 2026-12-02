@@ -1,5 +1,5 @@
 import type { Characteristic, PlatformAccessory, Service, WithUUID } from 'homebridge';
-import type { MachineInfo, MachineState } from 'delonghi-core';
+import { beverageLabels, type MachineInfo, type MachineState } from 'delonghi-core';
 import type { DelonghiPlatform } from './platform.js';
 
 /** Where an accessory gets its data from and sends commands to. */
@@ -20,23 +20,7 @@ export interface AccessoryOptions {
 }
 
 /** Italian defaults for the catalog beverage names; override with `beverageNames`. */
-const DEFAULT_BEVERAGE_NAMES: Record<string, string> = {
-  'Espresso Coffee': 'Espresso',
-  'Regular Coffee': 'Caffè',
-  'Long Coffee': 'Caffè lungo',
-  '2X Espresso Coffee': 'Doppio espresso',
-  'Doppio+': 'Doppio+',
-  Americano: 'Americano',
-  Cappuccino: 'Cappuccino',
-  'Latte Macchiato': 'Latte macchiato',
-  'Caffé Latte': 'Caffellatte',
-  'Flat White': 'Flat white',
-  'Espresso Macchiato': 'Caffè macchiato',
-  'Hot Milk': 'Latte caldo',
-  'Cappuccino Doppio+': 'Cappuccino doppio',
-  'Cappuccino Reverse': 'Cappuccino mix',
-  'Hot Water': 'Acqua calda',
-};
+const DEFAULT_BEVERAGE_NAMES = beverageLabels('it');
 
 const DEFAULT_BEVERAGES = ['Espresso Coffee', 'Regular Coffee', 'Long Coffee', 'Cappuccino', 'Latte Macchiato'];
 

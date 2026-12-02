@@ -6,6 +6,8 @@ export type MachineConfig = MachineSetup;
 
 export interface Config {
   logLevel?: 'debug' | 'info' | 'warn' | 'error';
+  /** Home Assistant entity names and option labels: "en" (default) or "it". */
+  language?: 'en' | 'it';
   mqtt: Partial<MqttOptions> & { url: string };
   machines: MachineConfig[];
 }

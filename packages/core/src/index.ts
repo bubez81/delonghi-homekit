@@ -7,3 +7,4 @@ export * from './transports/transport.js';
 export { EsphomeTransport, type EsphomeOptions } from './transports/esphome.js';
 export { NobleTransport, type NobleOptions } from './transports/noble.js';
 export * from './setup.js';
+export * from './i18n.js';

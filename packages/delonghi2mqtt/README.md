@@ -29,6 +29,7 @@ bridge machine `id`.
 ```json
 {
   "logLevel": "info",
+  "language": "en",
   "mqtt": {
     "url": "mqtt://localhost:1883",
     "username": "",
@@ -57,6 +58,7 @@ bridge machine `id`.
 
 | key | |
 |---|---|
+| `language` (top level) | Home Assistant entity names and option labels: `en` (default) or `it`. Commands still accept the raw values below |
 | `id` | topic-safe id used in MQTT topics |
 | `transport` | `{"type": "noble"}` (local adapter) or `{"type": "esphome", "host", "port"?, "encryptionKey"?}` |
 | `address`, `bleName` | optional: without them the first machine found is used and the values to pin are logged |

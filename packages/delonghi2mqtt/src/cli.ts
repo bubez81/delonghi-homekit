@@ -38,6 +38,7 @@ async function run(configPath: string, verbose: boolean): Promise<void> {
       haDiscovery: cfg.mqtt.haDiscovery ?? true,
       haDiscoveryPrefix: cfg.mqtt.haDiscoveryPrefix ?? 'homeassistant',
       watchdogSec: cfg.mqtt.watchdogSec ?? 180,
+      language: cfg.language ?? cfg.mqtt.language ?? 'en',
     },
     log,
   );
