@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.5
+
+- The accessory is named after the machine model, the power switch is
+  "Macchina del caffè", and every service always republishes its Name and
+  ConfiguredName, so Home shows meaningful names instead of generic ones.
+
 ## 0.1.4
 
 - Beverage switches ignore HomeKit write bursts: the same beverage requested
