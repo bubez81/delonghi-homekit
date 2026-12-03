@@ -295,7 +295,23 @@ export class Machine extends EventEmitter {
           })
         : Promise.resolve(undefined);
       this.log.debug(`[${this.opts.id}] >> ${hex(frame)}`);
-      for (const part of chunks(frame)) await this.transport.write(part);
+      const parts = chunks(frame);
+      let written = 0;
+      try {
+        for (const part of parts) {
+          await this.transport.write(part);
+          written++;
+        }
+      } catch (err) {
+        if (written > 0 && written < parts.length) {
+          // Stopped partway through a frame: the machine would take the next
+          // command as the rest of this one, so start a fresh connection.
+          this.log.warn(`[${this.opts.id}] write failed mid-frame, reconnecting`);
+          await this.transport.disconnect().catch(() => undefined);
+          this.onDisconnect('write failed mid-frame');
+        }
+        throw err;
+      }
       return wait;
     };
     const result = this.queue.then(run, run);

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.6
+
+- If a write fails partway through a multi-chunk frame, the connection is
+  dropped and re-opened, so the machine never takes the next command as the
+  rest of the broken one (as home_assistant_delonghi_primadonna 1.17.26,
+  #280). Commands are still never replayed, so a beverage cannot start twice.
+
 ## 0.1.5
 
 - The accessory is named after the machine model, the power switch is
