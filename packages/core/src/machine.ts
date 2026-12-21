@@ -214,7 +214,11 @@ export class Machine extends EventEmitter {
     clearInterval(this.pollTimer);
     this.pollTimer = setInterval(() => void this.poll(), this.opts.pollIntervalMs);
     clearInterval(this.statsTimer);
-    this.statsTimer = setInterval(() => void this.refreshStatistics(), this.opts.statsIntervalMs);
+    // Counters do not change in standby, and some machines stop answering
+    // 0xa2 there: each unanswered range would hold the command queue for 4 s.
+    this.statsTimer = setInterval(() => {
+      if (this.state.power !== false) void this.refreshStatistics();
+    }, this.opts.statsIntervalMs);
 
     void this.initialize();
   }

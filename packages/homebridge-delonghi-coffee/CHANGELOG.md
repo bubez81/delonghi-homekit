@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.7
+
+- Statistics are no longer polled while the machine is in standby: the
+  counters cannot change, and machines that do not answer there would hold
+  every other command (power on included) for several seconds (as proposed
+  upstream in home_assistant_delonghi_primadonna #304/#305). They are still
+  read on connect, after each beverage and on `refresh`.
+
 ## 0.1.6
 
 - If a write fails partway through a multi-chunk frame, the connection is
