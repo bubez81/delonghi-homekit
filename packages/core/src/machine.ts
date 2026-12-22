@@ -113,6 +113,7 @@ export class Machine extends EventEmitter {
   private missedPolls = 0;
   private settingsRaw: number | null = null;
   private profileMap = new Map<number, string>();
+  private activeProfileId: number | null = null;
   private brew?: { recipe: RecipeSpec; sawDispensing: boolean; startedAt: number; abort?: boolean };
 
   constructor(
@@ -217,6 +218,7 @@ export class Machine extends EventEmitter {
     // Counters do not change in standby, and some machines stop answering
     // 0xa2 there: each unanswered range would hold the command queue for 4 s.
     this.statsTimer = setInterval(() => {
+      void this.readActiveProfile();
       if (this.state.power !== false) void this.refreshStatistics();
     }, this.opts.statsIntervalMs);
 
@@ -229,6 +231,7 @@ export class Machine extends EventEmitter {
       await this.readSettings();
       const n = this.opts.model?.nProfiles ?? 4;
       await this.request(COMMANDS.profileNames(1, n), f => f[2] === CMD.PROFILE_NAMES);
+      await this.readActiveProfile();
       await this.refreshStatistics();
       // The machine sometimes ignores statistics requests right after connecting.
       if (Object.keys(this.state.stats).length === 0) {
@@ -358,9 +361,12 @@ export class Machine extends EventEmitter {
       const names = parseProfileNames(f, this.profileMap.size, f[4] || 1);
       for (const [id, name] of names) this.profileMap.set(id, name);
       this.setState({ profiles: [...this.profileMap.values()] });
+      if (this.activeProfileId !== null) this.setActiveProfile(this.activeProfileId);
     } else if (cmd === CMD.PROFILE_SELECT) {
-      if (f[5] === 0) this.setState({ profile: this.profileMap.get(f[4]) ?? `Profile ${f[4]}` });
+      if (f[5] === 0) this.setActiveProfile(f[4]);
       else this.log.warn(`[${this.opts.id}] machine rejected profile ${f[4]}`);
+    } else if (cmd === CMD.ACTIVE_PROFILE) {
+      if (f.length >= 7 && f[4] >= 1) this.setActiveProfile(f[4]);
     } else if (cmd === CMD.STATISTICS) {
       this.applyStatistics(parseStatistics(f));
     }
@@ -395,6 +401,11 @@ export class Machine extends EventEmitter {
         phase = 'idle';
         setTimeout(() => void this.refreshStatistics(true), 10_000);
       }
+    }
+
+    // The profile may have been changed on the panel while we were not looking.
+    if (this.state.power === false && m.status > 0) {
+      setTimeout(() => void this.readActiveProfile(), 5_000);
     }
 
     // Profile names (0xA4) are not answered while the machine is in standby:
@@ -579,6 +590,16 @@ export class Machine extends EventEmitter {
     if (brew.sawDispensing || Date.now() - brew.startedAt < 90_000) {
       await this.request(beverageStop(brew.recipe.id));
     }
+  }
+
+  private setActiveProfile(id: number): void {
+    this.activeProfileId = id;
+    this.setState({ profile: this.profileMap.get(id) ?? `Profile ${id}` });
+  }
+
+  /** Ask which profile is active (it can be changed on the machine's panel). */
+  readActiveProfile(): Promise<Buffer | undefined> {
+    return this.request(COMMANDS.activeProfile(), f => f[2] === CMD.ACTIVE_PROFILE, 3_000);
   }
 
   async selectProfile(nameOrId: string): Promise<void> {

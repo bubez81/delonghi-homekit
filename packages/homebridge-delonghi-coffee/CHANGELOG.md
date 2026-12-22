@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.8
+
+- The active profile is read from the machine (0xA5, answered in standby
+  too) on connect, on wake-up and every statistics interval, so it is known
+  from the start instead of only after selecting one. Found by the author of
+  home_assistant_delonghi_primadonna #234 on a Dinamica PLUS 370.95; confirmed
+  on a 370.95.T.
+
 ## 0.1.7
 
 - Statistics are no longer polled while the machine is in standby: the

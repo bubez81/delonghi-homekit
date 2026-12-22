@@ -29,6 +29,7 @@ const KNOWN = {
   noTank: 'd0 12 75 0f 01 15 00 00 00 07 00 00 00 00 00 00 00 aa 31',
   freshWater: 'd0 12 75 0f 01 45 00 01 00 07 00 00 00 00 00 00 00 2f 64',
   hotWater: 'd0 12 75 0f 01 05 00 00 00 0b 03 07 00 00 00 00 00 9c 15',
+  activeProfileReply: 'd0 06 a5 f0 01 b4 39', // Dinamica PLUS 370.95, profile 1, in standby
   stats: 'd0 41 a2 0f 00 64 00 03 95 a5 00 65 00 00 00 0f 00 69 00 00 00 11 00 6a 00 19 fb 25 00 6c 00 00 00 09 00 6d 00 00 38 2f 00 6f 00 00 00 13 00 74 00 00 01 a7 01 a7 00 00 00 00 0b b8 00 00 10 9f c5 03',
 };
 
@@ -37,6 +38,8 @@ test('built commands match captured frames byte for byte', () => {
   assert.equal(hex(COMMANDS.readSettings()), KNOWN.readSettings);
   assert.equal(hex(COMMANDS.statistics(100, 10)), KNOWN.stats100);
   assert.equal(hex(COMMANDS.statistics(3000, 10)), KNOWN.stats3000);
+  assert.ok(hex(COMMANDS.activeProfile()).startsWith('0d 05 a5 f0'));
+  assert.ok(hasValidCrc(COMMANDS.activeProfile()));
 });
 
 test('captured responses have valid CRCs', () => {

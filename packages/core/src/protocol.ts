@@ -30,6 +30,7 @@ export const CMD = {
   STATISTICS: 0xa2,
   PROFILE_NAMES: 0xa4,
   PROFILE_SELECT: 0xa9,
+  ACTIVE_PROFILE: 0xa5,
   CLOCK: 0xe2,
 } as const;
 
@@ -284,6 +285,8 @@ export const COMMANDS = {
   statistics: (start: number, count: number) =>
     frame([CMD.STATISTICS, 0x0f, (start >> 8) & 0xff, start & 0xff, count & 0xff]),
   profileNames: (first: number, last: number) => frame([CMD.PROFILE_NAMES, 0xf0, first, last]),
+  /** Active profile: the reply carries its id in byte 4 (answered in standby too). */
+  activeProfile: () => frame([CMD.ACTIVE_PROFILE, 0xf0]),
   selectProfile: (id: number) => frame([CMD.PROFILE_SELECT, 0xf0, id & 0xff]),
   setClock: (hour: number, minute: number) => frame([CMD.CLOCK, 0xf0, hour & 0xff, minute & 0xff]),
 };
