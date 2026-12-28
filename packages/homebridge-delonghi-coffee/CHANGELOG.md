@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.9
+
+- **Fix for 0.1.8:** 0xA5 is not a read of the active profile. It writes a
+  profile name (home_assistant_delonghi_primadonna #310), and the `01` it
+  returned without a name was an error status, so 0.1.8 always showed
+  profile 1. The request is no longer sent. Profile names were not changed.
+- The last profile the machine confirmed is saved (Homebridge storage
+  folder, or next to the delonghi2mqtt config) and shown again after a
+  restart. A change made on the machine's own panel is not seen until a
+  profile is selected again, because the machine cannot be asked for it.
+- Cup light, sounds and energy saving: the settings byte is read fresh
+  before every change and only the requested bit is written. If the read
+  fails, nothing is written, instead of starting from a default byte that
+  could reset other settings (as home_assistant_delonghi_primadonna 1.17.29).
+
 ## 0.1.8
 
 - The active profile is read from the machine (0xA5, answered in standby

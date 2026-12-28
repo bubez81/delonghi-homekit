@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import type { API, DynamicPlatformPlugin, Logging, PlatformAccessory, PlatformConfig } from 'homebridge';
 import {
   type Machine,
@@ -138,7 +139,9 @@ export class DelonghiPlatform implements DynamicPlatformPlugin {
       settle();
       return;
     }
-    const machine = createMachine(setup, this.log);
+    const machine = createMachine(setup, this.log, {
+      profileFile: join(this.api.user.storagePath(), `delonghi-${setup.id}.profile.json`),
+    });
     this.machines.push(machine);
 
     const link: MachineLink = {

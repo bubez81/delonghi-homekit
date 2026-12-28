@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   type FoundMachine,
@@ -43,7 +44,9 @@ async function run(configPath: string, verbose: boolean): Promise<void> {
     log,
   );
   for (const mc of cfg.machines) await identifyMachine(mc, log);
-  const machines = cfg.machines.map(mc => createMachine(mc, log));
+  const machines = cfg.machines.map(mc =>
+    createMachine(mc, log, { profileFile: join(dirname(configPath), `${mc.id}.profile.json`) }),
+  );
   for (const m of machines) {
     bridge.add(m);
     m.on('frame', (f: Buffer) => bridge.event(m, 'frame', { data: hex(f) }));

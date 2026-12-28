@@ -84,7 +84,7 @@ export async function identifyMachine(setup: MachineSetup, log: Logger): Promise
 }
 
 /** Build a Machine (not started) from an identified setup. */
-export function createMachine(setup: MachineSetup, log: Logger): Machine {
+export function createMachine(setup: MachineSetup, log: Logger, extra: { profileFile?: string } = {}): Machine {
   const model = modelByProductCode(setup.productCode) ?? guessModel(setup.bleName);
   if (model) log.info(`[${setup.id}] model: ${model.name} (${model.productCode})`);
   else log.warn(`[${setup.id}] model unknown, only basic beverages available (set productCode)`);
@@ -106,6 +106,7 @@ export function createMachine(setup: MachineSetup, log: Logger): Machine {
       autoPowerOn: setup.autoPowerOn ?? true,
       pollIntervalMs: (setup.pollIntervalSec ?? 30) * 1000,
       statsIntervalMs: (setup.statsIntervalSec ?? 600) * 1000,
+      profileFile: extra.profileFile,
     },
     transport,
     log,

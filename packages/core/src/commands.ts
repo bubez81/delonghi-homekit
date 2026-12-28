@@ -50,7 +50,6 @@ export async function executeCommand(m: Machine, command: string, value = ''): P
       return {};
     case 'refresh':
       await m.readSettings();
-      await m.readActiveProfile();
       await m.refreshStatistics(true);
       return {};
     case 'raw': {

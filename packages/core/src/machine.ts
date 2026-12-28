@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import { readFileSync, writeFileSync } from 'node:fs';
 import {
   AUTO_OFF_OPTIONS,
   CMD,
@@ -37,6 +38,11 @@ export interface MachineOptions {
   autoPowerOn: boolean;
   pollIntervalMs: number;
   statsIntervalMs: number;
+  /**
+   * File keeping the last profile the machine confirmed. The machine cannot
+   * be asked which profile is active, so this is what is shown after a restart.
+   */
+  profileFile?: string;
 }
 
 export interface MachineState {
@@ -159,6 +165,7 @@ export class Machine extends EventEmitter {
       stats: {},
       last_seen: null,
     };
+    this.loadProfile();
 
     transport.on('data', (chunk: Buffer) => {
       for (const f of this.assembler.push(chunk)) this.onFrame(f);
@@ -218,7 +225,6 @@ export class Machine extends EventEmitter {
     // Counters do not change in standby, and some machines stop answering
     // 0xa2 there: each unanswered range would hold the command queue for 4 s.
     this.statsTimer = setInterval(() => {
-      void this.readActiveProfile();
       if (this.state.power !== false) void this.refreshStatistics();
     }, this.opts.statsIntervalMs);
 
@@ -231,7 +237,6 @@ export class Machine extends EventEmitter {
       await this.readSettings();
       const n = this.opts.model?.nProfiles ?? 4;
       await this.request(COMMANDS.profileNames(1, n), f => f[2] === CMD.PROFILE_NAMES);
-      await this.readActiveProfile();
       await this.refreshStatistics();
       // The machine sometimes ignores statistics requests right after connecting.
       if (Object.keys(this.state.stats).length === 0) {
@@ -363,10 +368,10 @@ export class Machine extends EventEmitter {
       this.setState({ profiles: [...this.profileMap.values()] });
       if (this.activeProfileId !== null) this.setActiveProfile(this.activeProfileId);
     } else if (cmd === CMD.PROFILE_SELECT) {
-      if (f[5] === 0) this.setActiveProfile(f[4]);
-      else this.log.warn(`[${this.opts.id}] machine rejected profile ${f[4]}`);
-    } else if (cmd === CMD.ACTIVE_PROFILE) {
-      if (f.length >= 7 && f[4] >= 1) this.setActiveProfile(f[4]);
+      if (f[5] === 0) {
+        this.setActiveProfile(f[4]);
+        this.saveProfile(f[4]);
+      } else this.log.warn(`[${this.opts.id}] machine rejected profile ${f[4]}`);
     } else if (cmd === CMD.STATISTICS) {
       this.applyStatistics(parseStatistics(f));
     }
@@ -401,11 +406,6 @@ export class Machine extends EventEmitter {
         phase = 'idle';
         setTimeout(() => void this.refreshStatistics(true), 10_000);
       }
-    }
-
-    // The profile may have been changed on the panel while we were not looking.
-    if (this.state.power === false && m.status > 0) {
-      setTimeout(() => void this.readActiveProfile(), 5_000);
     }
 
     // Profile names (0xA4) are not answered while the machine is in standby:
@@ -597,9 +597,23 @@ export class Machine extends EventEmitter {
     this.setState({ profile: this.profileMap.get(id) ?? `Profile ${id}` });
   }
 
-  /** Ask which profile is active (it can be changed on the machine's panel). */
-  readActiveProfile(): Promise<Buffer | undefined> {
-    return this.request(COMMANDS.activeProfile(), f => f[2] === CMD.ACTIVE_PROFILE, 3_000);
+  private loadProfile(): void {
+    if (!this.opts.profileFile) return;
+    try {
+      const id = Number(JSON.parse(readFileSync(this.opts.profileFile, 'utf8')).profile);
+      if (Number.isInteger(id) && this.profileMap.has(id)) this.setActiveProfile(id);
+    } catch {
+      // no profile remembered yet
+    }
+  }
+
+  private saveProfile(id: number): void {
+    if (!this.opts.profileFile) return;
+    try {
+      writeFileSync(this.opts.profileFile, JSON.stringify({ profile: id }) + '\n');
+    } catch (err) {
+      this.log.warn(`[${this.opts.id}] cannot save the selected profile: ${(err as Error).message}`);
+    }
   }
 
   async selectProfile(nameOrId: string): Promise<void> {
@@ -612,9 +626,14 @@ export class Machine extends EventEmitter {
   }
 
   async setSwitchSetting(key: keyof typeof SETTINGS_BITS, on: boolean): Promise<void> {
-    if (this.settingsRaw === null) await this.readSetting(SETTING.SWITCHES);
-    let raw = this.settingsRaw ?? 0x81;
-    raw = on ? raw | SETTINGS_BITS[key] : raw & ~SETTINGS_BITS[key];
+    // The byte holds other settings too, and the machine's panel can change
+    // it at any time: read it fresh and change only the requested bit.
+    if (!(await this.readSetting(SETTING.SWITCHES)) || this.settingsRaw === null) {
+      throw new Error('could not read the machine settings, change skipped');
+    }
+    const current = this.settingsRaw;
+    const raw = on ? current | SETTINGS_BITS[key] : current & ~SETTINGS_BITS[key];
+    if (raw === current) return;
     await this.request(COMMANDS.writeSetting(SETTING.SWITCHES, raw), f => f[2] === CMD.WRITE_SETTING);
     this.settingsRaw = raw;
     this.setState({ settings: { ...this.state.settings, [key]: on } });
