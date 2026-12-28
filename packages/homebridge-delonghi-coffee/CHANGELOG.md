@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.10
+
+- Profiles can be renamed on the machine: command `profile_name_<n>` (and
+  `profile_name` with `<n>=<name>`). delonghi2mqtt adds one Home Assistant
+  text entity per profile. The current icon is read and sent back with the
+  name, and the new name is only taken once the machine confirms it.
+  Frame layout from home_assistant_delonghi_primadonna #310; tested on a
+  Dinamica PLUS 370.95.T.
+
 ## 0.1.9
 
 - **Fix for 0.1.8:** 0xA5 is not a read of the active profile. It writes a

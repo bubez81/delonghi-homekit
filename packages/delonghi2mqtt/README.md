@@ -92,6 +92,7 @@ Commands on `delonghi/<id>/set/<command>`:
 | `brew` | beverage name (see `info.beverages`) or recipe id; `none` cancels |
 | `cancel` | stop the current beverage |
 | `profile` | profile name or id |
+| `profile_name_<n>` | new name for profile `n` (1–10 characters, unique), stored on the machine. Home Assistant shows one text entity per profile |
 | `sounds`, `energy_save`, `cup_light` | `ON`/`OFF` |
 | `auto_off` | `15min` `30min` `1h` `2h` `3h` |
 | `water_hardness` | `soft` `medium` `hard` `very_hard` |

@@ -13,6 +13,7 @@ import {
   parseSettingRead,
   parseStatistics,
   recipeStartCommand,
+  parseProfileIcons,
   withCrc,
 } from '../protocol.js';
 import { guessModel, recipesFor } from '../models.js';
@@ -107,4 +108,22 @@ test('model guess and recipes for Dinamica Plus D1533201', () => {
   assert.equal(hex(recipeStartCommand(hotMilk)).slice(0, 35), '0d 0d 83 f0 0c 01 09 01 c2 1c 02 06');
   const hw = r.find(x => x.id === 16)!;
   assert.equal(hex(recipeStartCommand(hw)), '0d 0d 83 f0 10 01 0f 00 fa 1c 01 06 04 b4');
+});
+
+test('profile rename frame matches the capture from home_assistant_delonghi_primadonna #310', () => {
+  // Dinamica Plus ECAM370.95.T: profile 3 renamed to "100ml", icon 6.
+  assert.equal(
+    hex(COMMANDS.renameProfile(3, '100ml', 6)),
+    '0d 1c a5 f0 03 03 00 31 00 30 00 30 00 6d 00 6c 00 00 00 00 00 00 00 00 00 00 06 71 be',
+  );
+  assert.ok(hasValidCrc(parseHex('d0 06 a5 f0 00 a4 18')));
+  assert.throws(() => COMMANDS.renameProfile(1, '', 1));
+  assert.throws(() => COMMANDS.renameProfile(1, 'Elevenchars', 1));
+});
+
+test('profile icons are read from a 0xa4 reply', () => {
+  const body = [0xd0, 0, 0xa4, 0xf0];
+  for (const icon of [3, 7]) body.push(...new Array(20).fill(0x41), icon);
+  const icons = parseProfileIcons(Uint8Array.from([...body, 0, 0]), 2);
+  assert.deepEqual([...icons], [[1, 3], [2, 7]]);
 });

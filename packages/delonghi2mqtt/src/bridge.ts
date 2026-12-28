@@ -405,6 +405,24 @@ export class MqttBridge {
         entity_category: 'config',
       }),
     );
+    // Profile names, stored on the machine (1 to 10 characters, unique).
+    m.state.profiles.forEach((_, i) => {
+      const n = i + 1;
+      const key = `profile_name_${n}`;
+      add(
+        'text',
+        key,
+        base(key, lang === 'it' ? `Nome profilo ${n}` : `Profile ${n} name`, {
+          command_topic: this.t(id, 'set', key),
+          state_topic: stateTopic,
+          value_template: `{{ value_json.profiles[${i}] }}`,
+          min: 1,
+          max: 10,
+          icon: 'mdi:account-edit',
+          entity_category: 'config',
+        }),
+      );
+    });
     const cfgSelect = (key: string, name: string, options: string[], icon: string) => {
       const labels = Object.fromEntries(options.map(o => [o, label(settingLabels(lang, key), o)]));
       const back = Object.fromEntries(options.map(o => [labels[o], o]));

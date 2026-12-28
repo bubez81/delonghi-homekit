@@ -19,6 +19,8 @@ import {
   isDispensing,
   parseHex,
   parseMonitor,
+  encodeProfileName,
+  parseProfileIcons,
   parseProfileNames,
   parseSettingRead,
   parseStatistics,
@@ -120,6 +122,7 @@ export class Machine extends EventEmitter {
   private settingsRaw: number | null = null;
   private profileMap = new Map<number, string>();
   private activeProfileId: number | null = null;
+  private profileIcons = new Map<number, number>();
   private brew?: { recipe: RecipeSpec; sawDispensing: boolean; startedAt: number; abort?: boolean };
 
   constructor(
@@ -365,6 +368,7 @@ export class Machine extends EventEmitter {
     } else if (cmd === CMD.PROFILE_NAMES) {
       const names = parseProfileNames(f, this.profileMap.size, f[4] || 1);
       for (const [id, name] of names) this.profileMap.set(id, name);
+      for (const [id, icon] of parseProfileIcons(f, this.profileMap.size, f[4] || 1)) this.profileIcons.set(id, icon);
       this.setState({ profiles: [...this.profileMap.values()] });
       if (this.activeProfileId !== null) this.setActiveProfile(this.activeProfileId);
     } else if (cmd === CMD.PROFILE_SELECT) {
@@ -614,6 +618,31 @@ export class Machine extends EventEmitter {
     } catch (err) {
       this.log.warn(`[${this.opts.id}] cannot save the selected profile: ${(err as Error).message}`);
     }
+  }
+
+  /**
+   * Store a new name for a profile on the machine. The write sets the icon
+   * too, so the current one is read right before and sent back unchanged.
+   */
+  async renameProfile(id: number, newName: string): Promise<void> {
+    const name = newName.trim();
+    if (!this.profileMap.has(id)) throw new Error(`unknown profile ${id}`);
+    encodeProfileName(name); // validates the length
+    if ([...this.profileMap].some(([other, n]) => other !== id && n === name)) {
+      throw new Error(`another profile is already named "${name}"`);
+    }
+    if (this.profileMap.get(id) === name) return;
+    this.profileIcons.delete(id);
+    const n = this.opts.model?.nProfiles ?? this.profileMap.size;
+    await this.request(COMMANDS.profileNames(1, n), f => f[2] === CMD.PROFILE_NAMES, 3_000);
+    const icon = this.profileIcons.get(id);
+    if (icon === undefined) throw new Error('the machine did not report its profiles, turn it on and try again');
+    const reply = await this.request(COMMANDS.renameProfile(id, name, icon), f => f[2] === CMD.PROFILE_RENAME, 3_000);
+    if (!reply || reply[4] !== 0) throw new Error('the machine did not confirm the new profile name');
+    this.log.info(`[${this.opts.id}] profile ${id} renamed to "${name}"`);
+    this.profileMap.set(id, name);
+    this.setState({ profiles: [...this.profileMap.values()] });
+    if (this.activeProfileId === id) this.setActiveProfile(id);
   }
 
   async selectProfile(nameOrId: string): Promise<void> {

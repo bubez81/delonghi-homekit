@@ -34,6 +34,14 @@ export async function executeCommand(m: Machine, command: string, value = ''): P
     case 'profile':
       await m.selectProfile(value);
       return {};
+    case 'profile_name': {
+      // "<id>=<name>", or JSON {"id": 1, "name": "..."}
+      let id: number, name: string;
+      if (value.trim().startsWith('{')) ({ id, name } = JSON.parse(value));
+      else [id, name] = [Number(value.slice(0, value.indexOf('='))), value.slice(value.indexOf('=') + 1)];
+      await m.renameProfile(Number(id), String(name ?? ''));
+      return {};
+    }
     case 'sounds':
     case 'energy_save':
     case 'cup_light':
@@ -61,7 +69,13 @@ export async function executeCommand(m: Machine, command: string, value = ''): P
       const reply = await m.sendRaw(value, false);
       return { reply: reply ? hex(reply) : null };
     }
-    default:
+    default: {
+      const rename = /^profile_name_(\d+)$/.exec(command);
+      if (rename) {
+        await m.renameProfile(Number(rename[1]), value);
+        return {};
+      }
       throw new Error(`unknown command "${command}"`);
+    }
   }
 }

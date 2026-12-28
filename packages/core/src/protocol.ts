@@ -286,6 +286,9 @@ export const COMMANDS = {
   statistics: (start: number, count: number) =>
     frame([CMD.STATISTICS, 0x0f, (start >> 8) & 0xff, start & 0xff, count & 0xff]),
   profileNames: (first: number, last: number) => frame([CMD.PROFILE_NAMES, 0xf0, first, last]),
+  /** Store a profile name: same 21-byte record as the 0xa4 reply (name, then icon). */
+  renameProfile: (id: number, name: string, icon: number) =>
+    frame([CMD.PROFILE_RENAME, 0xf0, id, id, ...encodeProfileName(name), icon]),
   selectProfile: (id: number) => frame([CMD.PROFILE_SELECT, 0xf0, id & 0xff]),
   setClock: (hour: number, minute: number) => frame([CMD.CLOCK, 0xf0, hour & 0xff, minute & 0xff]),
 };
@@ -418,6 +421,29 @@ export function parseSettingRead(data: Uint8Array): { param: number; value: numb
 }
 
 /** Profile names: UTF-16BE, 20 bytes each, separated by one icon byte. */
+export const PROFILE_NAME_BYTES = 20;
+
+/** A profile name as stored by the machine: UTF-16 big-endian, NUL padded to 20 bytes. */
+export function encodeProfileName(name: string): number[] {
+  const le = Buffer.from(name, 'utf16le');
+  if (le.length === 0 || le.length > PROFILE_NAME_BYTES) {
+    throw new Error('a profile name needs 1 to 10 characters');
+  }
+  const be = Buffer.from(le).swap16();
+  return [...be, ...new Array(PROFILE_NAME_BYTES - be.length).fill(0)];
+}
+
+/** Icon byte following each name in a 0xa4 reply. */
+export function parseProfileIcons(data: Uint8Array, count: number, firstId = 1): Map<number, number> {
+  const out = new Map<number, number>();
+  for (let i = 0; i < count; i++) {
+    const pos = 4 + i * (PROFILE_NAME_BYTES + 1) + PROFILE_NAME_BYTES;
+    if (pos >= data.length - 2) break;
+    out.set(firstId + i, data[pos]);
+  }
+  return out;
+}
+
 export function parseProfileNames(data: Uint8Array, count: number, firstId = 1): Map<number, string> {
   const out = new Map<number, string>();
   const SIZE = 20;
